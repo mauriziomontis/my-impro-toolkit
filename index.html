@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#8B5CF6">
+    <meta name="description" content="Toolkit creativo per improvvisazione teatrale">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Improv Toolkit">
+    
+    <title>Improv Toolkit</title>
+    <link rel="manifest" href="manifest.json">
+    <link rel="icon" type="image/png" href="icon-192.png">
+    <link rel="apple-touch-icon" href="icon-192.png">
+    
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <style>
+        * {
+            -webkit-tap-highlight-color: transparent;
+        }
+        body {
+            overscroll-behavior: none;
+            -webkit-overflow-scrolling: touch;
+        }
+        .install-prompt {
+            position: fixed;
+            bottom: 20px;
+            left: 20px;
+            right: 20px;
+            background: white;
+            padding: 16px;
+            border-radius: 12px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.2);
+            z-index: 1000;
+            animation: slideUp 0.3s ease-out;
+        }
+        @keyframes slideUp {
+            from { transform: translateY(100px); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+    <div id="install-prompt" style="display: none;"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+        
+        // Icone SVG inline
+        const Icons = {
+            Lightbulb: () => (
+                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
+                </svg>
+            ),
+            Users: () => (
+                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
+                </svg>
+            ),
+            Zap: () => (
+                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
+                </svg>
+            ),
+            Shuffle: () => (
+                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" />
+                </svg>
+            ),
+            ChevronDown: () => (
+                <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                </svg>
+            ),
+            ChevronUp: () => (
+                <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 15l7-7 7 7" />
+                </svg>
+            ),
+            Heart: () => (
+                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
+                </svg>
+            )
+        };
+
+        const ImprovToolkit = () => {
+            const [activeSection, setActiveSection] = useState(null);
+            const [randomTechnique, setRandomTechnique] = useState(null);
+            const [showInstallPrompt, setShowInstallPrompt] = useState(false);
+            const [deferredPrompt, setDeferredPrompt] = useState(null);
+
+            useEffect(() => {
+                const handler = (e) => {
+                    e.preventDefault();
+                    setDeferredPrompt(e);
+                    setShowInstallPrompt(true);
+                };
+                
+                window.addEventListener('beforeinstallprompt', handler);
+                return () => window.removeEventListener('beforeinstallprompt', handler);
+            }, []);
+
+            const handleInstall = async () => {
+                if (!deferredPrompt) return;
+                deferredPrompt.prompt();
+                const { outcome } = await deferredPrompt.userChoice;
+                setDeferredPrompt(null);
+                setShowInstallPrompt(false);
+            };
+
+            const techniques = {
+                patterns: {
+                    title: "Rompere gli Schemi",
+                    icon: <Icons.Zap />,
+                    color: "bg-purple-500",
+                    items: [
+                        {
+                            name: "Inversione di Status",
+                            desc: "Se entri sempre da 'alto status' (dominante), prova il contrario. Gioca con la vulnerabilità, l'insicurezza, o il bisogno di approvazione.",
+                            exercise: "Prossima scena: inizia chiedendo scusa per qualcosa, anche senza motivo."
+                        },
+                        {
+                            name: "Il Secondo Pensiero",
+                            desc: "La tua prima idea è quella ovvia. Scartala mentalmente e usa la seconda o terza idea che ti viene.",
+                            exercise: "Se pensi 'medico', passa a 'astronauta'. Se pensi 'astronauta', vai a 'filosofo in crisi'."
+                        },
+                        {
+                            name: "Emozione Contraddittoria",
+                            desc: "Scegli un'emozione che non corrisponde alla situazione logica. Sii felicissimo durante un funerale, terrorizzato a una festa.",
+                            exercise: "Prima della scena, tira una moneta per decidere un'emozione casuale."
+                        },
+                        {
+                            name: "Il Corpo Guida",
+                            desc: "Lascia che una parte del corpo guidi la tua scelta. Entra con la testa storta, o il petto in fuori, o le spalle curve.",
+                            exercise: "Scegli una parte: mento, ginocchia, mani. Lascia che quella parte 'decida' chi sei."
+                        }
+                    ]
+                },
+                characters: {
+                    title: "Personaggi Alternativi",
+                    icon: <Icons.Users />,
+                    color: "bg-blue-500",
+                    items: [
+                        {
+                            name: "L'Ossessione Strana",
+                            desc: "Ogni personaggio ha un'ossessione nascosta. Non deve essere il focus, ma filtra tutto attraverso quella lente.",
+                            exercise: "Esempi: sei ossessionato dalle texture, dai numeri primi, dall'idea che tutto sia una metafora."
+                        },
+                        {
+                            name: "Il Ritmo Diverso",
+                            desc: "Cambia completamente il tuo ritmo. Se sei veloce, rallenta drammaticamente. Se sei riflessivo, accelera e sii impulsivo.",
+                            exercise: "Conta mentalmente: parla solo su tempi dispari (1, 3, 5) o fai pause lunghissime tra le frasi."
+                        },
+                        {
+                            name: "L'Agenda Segreta",
+                            desc: "Hai uno scopo nascosto che nessuno conosce. Vuoi rubare qualcosa, vuoi che qualcuno ti ami, stai nascondendo un segreto.",
+                            exercise: "Prima di entrare, sussurra a te stesso: 'Il mio vero obiettivo è...'"
+                        },
+                        {
+                            name: "Il Filtro Professionale",
+                            desc: "Vedi tutto attraverso gli occhi di una professione specifica, anche se non sei quello.",
+                            exercise: "Un ingegnere analizza le relazioni come problemi strutturali. Un poeta vede metafore ovunque."
+                        }
+                    ]
+                },
+                interaction: {
+                    title: "Modi di Interagire",
+                    icon: <Icons.Lightbulb />,
+                    color: "bg-green-500",
+                    items: [
+                        {
+                            name: "Specchio Deformato",
+                            desc: "Riprendi quello che dice il tuo partner, ma trasformalo leggermente. Non negare, ma distorci.",
+                            exercise: "Partner: 'Che bella giornata!' Tu: 'Sì, troppo bella. Sospettosamente bella.'"
+                        },
+                        {
+                            name: "L'Accordo Strano",
+                            desc: "Dì sempre di sì, ma aggiungi qualcosa di completamente inaspettato che cambia tutto.",
+                            exercise: "Partner: 'Andiamo al cinema?' Tu: 'Sì! Ho già scavato il tunnel sotto lo schermo.'"
+                        },
+                        {
+                            name: "La Domanda Assurda",
+                            desc: "Invece di statements, fai solo domande. Ma domande che rivelano un mondo intero.",
+                            exercise: "Invece di 'Sei mio fratello', prova 'È vero che i nostri genitori erano squali?'"
+                        },
+                        {
+                            name: "Silenzio Attivo",
+                            desc: "Comunica tutto senza parole per i primi 20-30 secondi. Forza la fisicità e la connessione non verbale.",
+                            exercise: "Entra, stabilisci relazione e conflitto solo con corpo e sguardi."
+                        },
+                        {
+                            name: "Il Malinteso Produttivo",
+                            desc: "Fraintendi deliberatamente, ma in modo che crei nuove possibilità sceniche.",
+                            exercise: "Partner: 'Passami il sale' Tu: 'Il sale dell'anima? Quello l'ho perso anni fa.'"
+                        }
+                    ]
+                },
+                games: {
+                    title: "Approcci ai Game",
+                    icon: <Icons.Zap />,
+                    color: "bg-orange-500",
+                    items: [
+                        {
+                            name: "La Regola Nascosta",
+                            desc: "Nei game strutturati, aggiungiti una regola segreta personale che nessuno sa.",
+                            exercise: "Durante un game, decidi: 'Posso parlare solo usando metafore culinarie' o 'Ogni mia frase deve rimar con la precedente'."
+                        },
+                        {
+                            name: "Il Ruolo Funzionale",
+                            desc: "Invece di pensare 'chi sono', pensa 'che funzione servo'. Sei il catalizzatore? Il freno? Il caos?",
+                            exercise: "Entra pensando: 'Io sono qui per complicare tutto' o 'Io sono qui per rallentare la scena'."
+                        },
+                        {
+                            name: "L'Offerta Fisica",
+                            desc: "Nei game, la tua prima offerta è sempre fisica, mai verbale. Crea uno spazio, una postura, un'azione.",
+                            exercise: "Conta fino a 5 prima di parlare. In quei 5 secondi, il tuo corpo deve dire tutto."
+                        },
+                        {
+                            name: "Il Pattern Contrario",
+                            desc: "Identifica il pattern che si sta creando e fai l'esatto opposto.",
+                            exercise: "Tutti urlano? Sussurra. Tutti sono statici? Muoviti costantemente. Tutti sono realistici? Diventa astratto."
+                        }
+                    ]
+                },
+                emotions: {
+                    title: "Esplorare le Emozioni",
+                    icon: <Icons.Heart />,
+                    color: "bg-rose-500",
+                    items: [
+                        {
+                            name: "Le Emozioni Sottili",
+                            desc: "Vai oltre felice/triste/arrabbiato. Esplora emozioni complesse che raramente usiamo: nostalgia, inquietudine, vergogna anticipata, tenerezza amara.",
+                            exercise: "Lista da provare: Rassegnazione gioiosa • Curiosità ansiosa • Orgoglio imbarazzato • Sollievo colpevole • Noia affettuosa • Paura eccitata"
+                        },
+                        {
+                            name: "Il Cocktail Emotivo",
+                            desc: "Le emozioni reali sono sempre miste. Scegli due emozioni contrastanti e tienile entrambe presenti contemporaneamente.",
+                            exercise: "Esempi: Amore + Esasperazione | Speranza + Terrore | Gioia + Malinconia | Ammirazione + Invidia"
+                        },
+                        {
+                            name: "L'Emozione nel Corpo",
+                            desc: "Ogni emozione ha una sensazione fisica specifica. Inizia dal corpo, non dalla testa. Dove senti l'emozione? Come cambia il respiro?",
+                            exercise: "Trova nel tuo corpo: L'ansia (stretto al petto?) • L'anticipazione (leggera, espansa?) • L'imbarazzo (caldo in faccia?) • La soddisfazione (rilassata, pesante?)"
+                        },
+                        {
+                            name: "La Transizione Lenta",
+                            desc: "In scena spesso cambiamo emozione troppo velocemente. Prova a transitare lentamente da un'emozione all'altra, mostrando tutti i micropassaggi.",
+                            exercise: "Da 'Fiducioso' a 'Devastato' in 60 secondi. Nota ogni piccola sfumatura: dubbio, preoccupazione, timore, paura, sgomento, devastazione."
+                        },
+                        {
+                            name: "L'Emozione Nascosta",
+                            desc: "Gioca con un'emozione che stai cercando di nascondere. Il contrasto tra quello che mostri e quello che provi sotto crea tensione drammatica.",
+                            exercise: "Mostri: Calma professionale | Nascondi: Panico crescente. Oppure: Mostri: Indifferenza | Nascondi: Desiderio intenso."
+                        },
+                        {
+                            name: "Il Dizionario Emotivo",
+                            desc: "Trova il nome preciso per emozioni che non hanno una parola semplice in italiano. Nominarle ti aiuta a esplorarle.",
+                            exercise: "Emozioni da scoprire: Saudade (nostalgia portoghese) • Schadenfreude (gioia per il male altrui) • Hiraeth (nostalgia per casa che non esiste) • Ambedo (trance melanconica)"
+                        },
+                        {
+                            name: "L'Intensità Variabile",
+                            desc: "La stessa emozione ha 10 livelli di intensità. Esplora la differenza tra 'irritato' e 'furioso', tra 'contento' e 'euforico'.",
+                            exercise: "Scala la rabbia: 1-Infastidito, 2-Irritato, 3-Contrariato, 4-Arrabbiato, 5-Furioso, 6-Incandescente, 7-Cieco di rabbia. Gioca con i livelli 2-4 che usiamo meno."
+                        },
+                        {
+                            name: "L'Emozione Fisica Prima",
+                            desc: "Invece di pensare 'sono triste', inizia con un'azione fisica e lascia che l'emozione emerga da quella. Il corpo informa la mente.",
+                            exercise: "Prova: Cammina molto lentamente • Tieni le spalle curve • Parla con voce fioca. Nota quale emozione emerge da sola."
+                        }
+                    ]
+                },
+                listening: {
+                    title: "Ascolto & Generosità",
+                    icon: <Icons.Users />,
+                    color: "bg-teal-500",
+                    items: [
+                        {
+                            name: "Ascolta Tre Volte",
+                            desc: "Ascolta il partner a tre livelli: le parole (cosa dicono), il tono (come lo dicono), il corpo (cosa non dicono). La verità è spesso nel terzo livello.",
+                            exercise: "Prossima scena: Ignora le parole per i primi 30 secondi. Rispondi solo a tono e linguaggio del corpo."
+                        },
+                        {
+                            name: "Il Regalo Scenico",
+                            desc: "Dai al tuo partner qualcosa che li rende fighi: un superpotere, una competenza, uno status elevato, una caratteristica interessante.",
+                            exercise: "Esempi: 'Come hai fatto a diventare così bravo?' • 'Tutti parlano di quella cosa che hai fatto' • 'Insegnami il tuo trucco'"
+                        },
+                        {
+                            name: "Segui la Loro Energia",
+                            desc: "Invece di imporre la tua energia, entra nello stesso registro energetico del partner. Se sono lenti, rallenta. Se sono frenetici, accelera.",
+                            exercise: "Entra in scena pensando: 'Il mio compito è matchare la loro energia', non portare la mia."
+                        },
+                        {
+                            name: "L'Eco Trasformativa",
+                            desc: "Riprendi le parole esatte del partner, ma usale per costruire su quello che hanno creato, non per cambiare direzione.",
+                            exercise: "Partner: 'Questo posto è strano' Tu: 'Strano è dir poco, guarda quella cosa che...' (aggiungi dettaglio)"
+                        },
+                        {
+                            name: "Fai la Domanda Giusta",
+                            desc: "Le domande possono essere gifts o trappole. Fai domande che permettono al partner di brillare, non che li mettono in difficoltà.",
+                            exercise: "Gift: 'Come hai scoperto il tuo talento?' Trappola: 'Perché sei così strano?' Nota la differenza."
+                        },
+                        {
+                            name: "Supporta la Loro Realtà",
+                            desc: "Se il partner stabilisce qualcosa (anche se ti sembra strano), il tuo lavoro è rendere quella cosa ancora più vera e importante.",
+                            exercise: "Partner stabilisce: 'Ho paura degli alberi' Tu NON neghi, ma aggiungi: 'Dopo quello che è successo, è comprensibile'"
+                        },
+                        {
+                            name: "Lascia gli Spazi",
+                            desc: "Non riempire ogni silenzio. Lascia al partner lo spazio per pensare, reagire, respirare. Il silenzio è una forma di ascolto.",
+                            exercise: "Conta fino a 3 dopo che il partner finisce di parlare. Lascia che il pubblico veda la loro reazione."
+                        },
+                        {
+                            name: "Nota i Loro Bisogni",
+                            desc: "Leggi la scena: il partner ha bisogno di supporto? Di conflitto? Di spazio? Dagli quello che serve per brillare, non quello che vuoi tu.",
+                            exercise: "Chiediti: 'Cosa serve a questa scena?' non 'Cosa voglio fare io?' Se il partner è bloccato, dagli un'uscita."
+                        },
+                        {
+                            name: "Celebra i Loro Dettagli",
+                            desc: "Quando il partner aggiunge un dettaglio (anche piccolo), trattalo come se fosse la cosa più importante della scena.",
+                            exercise: "Partner: 'Indosso sempre calzini rossi' Tu: 'I calzini rossi! È per quello che tutti ti rispettano.' Eleva il loro contributo."
+                        },
+                        {
+                            name: "Sii il Loro Pubblico",
+                            desc: "La tua reazione alle azioni del partner è spesso più importante delle tue azioni. Reagisci in modo chiaro e generoso.",
+                            exercise: "Partner fa qualcosa: tu reagisci con stupore, ammirazione, paura genuina. Dai loro il feedback scenico di cui hanno bisogno."
+                        }
+                    ]
+                }
+            };
+
+            const allTechniques = Object.values(techniques).flatMap(category => 
+                category.items.map(item => ({
+                    ...item,
+                    category: category.title,
+                    color: category.color
+                }))
+            );
+
+            const getRandomTechnique = () => {
+                const random = allTechniques[Math.floor(Math.random() * allTechniques.length)];
+                setRandomTechnique(random);
+            };
+
+            const toggleSection = (section) => {
+                setActiveSection(activeSection === section ? null : section);
+            };
+
+            return (
+                <div className="min-h-screen bg-gradient-to-br from-indigo-50 via-purple-50 to-pink-50 p-4 pb-20">
+                    <div className="max-w-4xl mx-auto">
+                        {/* Header */}
+                        <div className="text-center mb-6 pt-2">
+                            <h1 className="text-3xl font-bold text-gray-800 mb-2">
+                                Toolkit Creativo per Improv
+                            </h1>
+                            <p className="text-sm text-gray-600">
+                                Tecniche alternative per improvvisazione teatrale
+                            </p>
+                        </div>
+
+                        {/* Random Generator */}
+                        <div className="bg-white rounded-xl shadow-lg p-4 mb-6 border-2 border-purple-200">
+                            <div className="flex items-center justify-between mb-4">
+                                <h2 className="text-lg font-bold text-gray-800 flex items-center gap-2">
+                                    <Icons.Shuffle />
+                                    Generatore Casuale
+                                </h2>
+                                <button
+                                    onClick={getRandomTechnique}
+                                    className="bg-purple-500 active:bg-purple-600 text-white px-4 py-2 rounded-lg font-medium transition-colors flex items-center gap-2 text-sm"
+                                >
+                                    <Icons.Shuffle />
+                                    Sorprendimi!
+                                </button>
+                            </div>
+                            
+                            {randomTechnique ? (
+                                <div className="bg-gradient-to-r from-purple-50 to-pink-50 p-4 rounded-lg">
+                                    <div className="flex items-center gap-2 mb-3">
+                                        <div className={`${randomTechnique.color} text-white px-3 py-1 rounded-full text-xs font-medium`}>
+                                            {randomTechnique.category}
+                                        </div>
+                                    </div>
+                                    <h3 className="text-lg font-bold text-gray-800 mb-2">
+                                        {randomTechnique.name}
+                                    </h3>
+                                    <p className="text-sm text-gray-700 mb-3">
+                                        {randomTechnique.desc}
+                                    </p>
+                                    <div className="bg-white p-3 rounded-lg border-l-4 border-purple-500">
+                                        <p className="text-xs font-medium text-gray-500 mb-1">PROVA QUESTO:</p>
+                                        <p className="text-sm text-gray-700">{randomTechnique.exercise}</p>
+                                    </div>
+                                </div>
+                            ) : (
+                                <p className="text-sm text-gray-500 text-center py-6">
+                                    Clicca il bottone per una tecnica casuale!
+                                </p>
+                            )}
+                        </div>
+
+                        {/* Techniques Sections */}
+                        <div className="space-y-3">
+                            {Object.entries(techniques).map(([key, section]) => (
+                                <div key={key} className="bg-white rounded-xl shadow-lg overflow-hidden">
+                                    <button
+                                        onClick={() => toggleSection(key)}
+                                        className="w-full p-4 flex items-center justify-between active:bg-gray-50 transition-colors"
+                                    >
+                                        <div className="flex items-center gap-3">
+                                            <div className={`${section.color} text-white p-2 rounded-lg`}>
+                                                {section.icon}
+                                            </div>
+                                            <div className="text-left">
+                                                <h2 className="text-base font-bold text-gray-800">
+                                                    {section.title}
+                                                </h2>
+                                                <span className="text-xs text-gray-500">
+                                                    {section.items.length} tecniche
+                                                </span>
+                                            </div>
+                                        </div>
+                                        {activeSection === key ? <Icons.ChevronUp /> : <Icons.ChevronDown />}
+                                    </button>
+
+                                    {activeSection === key && (
+                                        <div className="px-4 pb-4 space-y-3">
+                                            {section.items.map((item, idx) => (
+                                                <div key={idx} className="bg-gray-50 p-4 rounded-lg border border-gray-200">
+                                                    <h3 className="text-base font-bold text-gray-800 mb-2">
+                                                        {item.name}
+                                                    </h3>
+                                                    <p className="text-sm text-gray-700 mb-3">
+                                                        {item.desc}
+                                                    </p>
+                                                    <div className={`bg-white p-3 rounded-lg border-l-4 ${section.color.replace('bg-', 'border-')}`}>
+                                                        <p className="text-xs font-medium text-gray-500 mb-1">ESERCIZIO:</p>
+                                                        <p className="text-sm text-gray-700">{item.exercise}</p>
+                                                    </div>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    )}
+                                </div>
+                            ))}
+                        </div>
+
+                        {/* Footer Tips */}
+                        <div className="mt-6 bg-gradient-to-r from-purple-100 to-pink-100 rounded-xl p-4">
+                            <h3 className="text-base font-bold text-gray-800 mb-2">💡 Consigli per l'Uso</h3>
+                            <div className="space-y-2 text-sm text-gray-700">
+                                <p>• <strong>Non mescolare tutto:</strong> Una tecnica per sessione</p>
+                                <p>• <strong>Fallisci con gioia:</strong> È normale uscire dalla comfort zone</p>
+                                <p>• <strong>Nota cosa funziona:</strong> Alcune risuoneranno di più</p>
+                                <p>• <strong>Usa il generatore:</strong> Clicca prima di ogni sessione</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Install Prompt */}
+                    {showInstallPrompt && (
+                        <div className="install-prompt">
+                            <h3 className="font-bold text-gray-800 mb-2">Installa l'app!</h3>
+                            <p className="text-sm text-gray-600 mb-3">
+                                Aggiungi alla home screen per un accesso rapido offline
+                            </p>
+                            <div className="flex gap-2">
+                                <button
+                                    onClick={handleInstall}
+                                    className="flex-1 bg-purple-500 text-white px-4 py-2 rounded-lg font-medium"
+                                >
+                                    Installa
+                                </button>
+                                <button
+                                    onClick={() => setShowInstallPrompt(false)}
+                                    className="flex-1 bg-gray-200 text-gray-700 px-4 py-2 rounded-lg font-medium"
+                                >
+                                    Dopo
+                                </button>
+                            </div>
+                        </div>
+                    )}
+                </div>
+            );
+        };
+
+        ReactDOM.render(<ImprovToolkit />, document.getElementById('root'));
+    </script>
+
+    <script>
+        // Service Worker Registration
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('service-worker.js')
+                .then(reg => console.log('Service Worker registrato'))
+                .catch(err => console.log('Service Worker non registrato:', err));
+        }
+    </script>
+</body>
+</html>
